@@ -8,30 +8,130 @@
 
   /* ---------- Header shadow on scroll ---------- */
   const header = $('.site-header');
-  /* ---------- Scroll spine: 7 cervical, 12 thoracic, 5 lumbar vertebrae ---------- */
+  /* ---------- Scroll spine: side view (sagittal) drawn as SVG ----------
+     7 cervical, 12 thoracic, 5 lumbar vertebrae, then sacrum and coccyx, following the
+     natural S-curve (cervical lordosis, thoracic kyphosis, lumbar lordosis). Each vertebra
+     has a body on the front side and a spinous process on the back. They turn red as the
+     page scrolls. Redrawn at the container's real pixel size so shapes never distort. */
   const spine = $('.spine');
-  const verts = [];
-  if (spine) {
-    const N = 24;
-    for (let i = 0; i < N; i++) {
-      const v = document.createElement('span');
-      v.className = 'vert';
-      const t = i / (N - 1);
-      // width grows and segments get taller from neck to lower back
-      const s = i < 7 ? 0.58 + i * 0.02 : i < 19 ? 0.72 + (i - 7) * 0.012 : 0.88 + (i - 19) * 0.03;
-      const h = i < 7 ? 0.82 : i < 19 ? 1 : 1.18;
-      v.style.setProperty('--s', s.toFixed(3));
-      v.style.setProperty('--h', h);
-      // gentle S-curve: neck and lower back one way, mid-back the other
-      v.style.setProperty('--c', Math.sin(t * Math.PI * 2).toFixed(3));
-      spine.appendChild(v);
-      verts.push(v);
-    }
-  }
-  const lightSpine = (p) => {
-    const lit = Math.round(p * verts.length);
-    verts.forEach((v, i) => v.classList.toggle('is-lit', i < Math.max(1, lit)));
+  const axisEl = $('.axis');
+  let verts = [];
+  let lastProg = 0;
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const el = (name, attrs) => {
+    const n = document.createElementNS(SVGNS, name);
+    Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+    return n;
   };
+  // Catmull-Rom through control points of the S-curve: [t along the spine, front(+)/back(-) offset]
+  const CURVE = [[0, -0.2], [0.09, 0.3], [0.19, 0.08], [0.42, -0.5], [0.62, -0.06], [0.8, 0.42], [0.9, 0.18], [1, -0.4]];
+  const curveAt = (t) => {
+    let i = 0;
+    while (i < CURVE.length - 2 && t > CURVE[i + 1][0]) i++;
+    const p0 = CURVE[Math.max(0, i - 1)], p1 = CURVE[i], p2 = CURVE[i + 1], p3 = CURVE[Math.min(CURVE.length - 1, i + 2)];
+    const u = (t - p1[0]) / (p2[0] - p1[0] || 1);
+    const u2 = u * u, u3 = u2 * u;
+    return 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * u + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * u2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * u3);
+  };
+  const f2 = (n) => n.toFixed(2);
+
+  const drawSpine = () => {
+    if (!spine) return;
+    const W = spine.clientWidth, H = spine.clientHeight;
+    if (!W || !H) return;
+    const dir = parseFloat(getComputedStyle(axisEl).getPropertyValue('--dir')) || 1; // +1: front faces right
+    const A = 0.25 * W;           // S-curve depth
+    const gap = 0.025 * W;        // spinal canal between body and arch
+    const canalX = (t) => W * 0.5 + dir * (A * curveAt(t) - 0.04 * W);
+    // segment weights: cervical small, lumbar large, then sacrum and coccyx
+    const segs = [];
+    for (let i = 0; i < 24; i++) segs.push({ type: i < 7 ? 'C' : i < 19 ? 'T' : 'L', i, w: i < 7 ? 0.74 : i < 19 ? 1 : 1.3 });
+    segs.push({ type: 'S', w: 4.4 }, { type: 'X', w: 1.4 });
+    const total = segs.reduce((s, x) => s + x.w, 0);
+    const k = (H * 0.985) / total;
+
+    const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true', focusable: 'false' });
+    const groups = [];
+    let y = 0;
+    let sacrumTip = null;
+    segs.forEach((seg) => {
+      const slot = seg.w * k;
+      const cy = y + slot / 2;
+      y += slot;
+      const t = cy / H;
+      const cx = canalX(t);
+      const dxdy = (canalX(Math.min(1, t + 0.01)) - canalX(Math.max(0, t - 0.01))) / (0.02 * H);
+      let ang = -Math.atan(dxdy) * 180 / Math.PI;
+
+      if (seg.type === 'X') {
+        // coccyx: four small segments trailing from the sacrum tip
+        if (!sacrumTip) return;
+        const g = el('g', { class: 'v' });
+        const step = slot / 4.2;
+        let [px, py] = sacrumTip;
+        for (let n = 0; n < 4; n++) {
+          const r = Math.max(1.2, (0.07 - n * 0.013) * W);
+          py += step; px += dir * step * (0.1 + n * 0.12); // curls slightly forward, as in the anatomy
+          g.appendChild(el('ellipse', { cx: f2(px), cy: f2(py), rx: f2(r), ry: f2(r * 0.8) }));
+        }
+        svg.appendChild(g);
+        groups[groups.length - 1].push(g); // lights together with the sacrum
+        return;
+      }
+
+      const g = el('g', { class: 'v' });
+      if (seg.type === 'S') {
+        // sacrum: a curved wedge tilting backwards, with foramina
+        ang += dir * 16;
+        const h2 = slot * 0.5, bw = 0.34 * W, pl = 0.22 * W;
+        // wide base under L5, concave front, tapering to a tip near the canal line
+        const d = `M${f2(gap)},${f2(-h2)} L${f2(gap + bw)},${f2(-h2)} Q${f2(gap + bw * 0.62)},${f2(h2 * 0.2)} ${f2(gap + bw * 0.16)},${f2(h2)} `
+          + `L${f2(gap * 0.2)},${f2(h2)} Q${f2(-pl * 0.55)},${f2(h2 * 0.05)} ${f2(-pl * 0.5)},${f2(-h2 * 0.9)} Z`;
+        g.setAttribute('transform', `translate(${f2(cx)},${f2(cy)}) rotate(${f2(ang)}) scale(${dir},1)`);
+        g.appendChild(el('path', { d }));
+        for (let n = 0; n < 3; n++) {
+          g.appendChild(el('circle', { class: 'hole', cx: f2(gap + bw * (0.38 - n * 0.07)), cy: f2(-h2 * 0.55 + n * h2 * 0.5), r: f2(Math.max(0.8, slot * 0.035)) }));
+        }
+        // sacrum tip in screen space, for the coccyx
+        const lx = (gap + bw * 0.06) * dir, ly = h2;
+        const rad = ang * Math.PI / 180;
+        sacrumTip = [cx + lx * Math.cos(rad) - ly * Math.sin(rad), cy + lx * Math.sin(rad) + ly * Math.cos(rad)];
+      } else {
+        const bh = slot * 0.74, h2 = bh / 2;
+        const prog = seg.type === 'C' ? seg.i / 6 : seg.type === 'T' ? (seg.i - 7) / 11 : (seg.i - 19) / 4;
+        const bw = seg.type === 'C' ? (0.19 + prog * 0.03) * W : seg.type === 'T' ? (0.24 + prog * 0.05) * W : (0.31 + prog * 0.05) * W;
+        const pl = seg.type === 'C' ? 0.21 * W : seg.type === 'T' ? 0.3 * W : 0.27 * W;
+        // spinous processes: level in the neck, steeply downward mid-back, broad and level in the lumbar
+        const slope = seg.type === 'C' ? 0.2 * bh : seg.type === 'T' ? (0.55 + Math.sin(prog * Math.PI) * 0.6) * bh : 0.15 * bh;
+        const rx = Math.min(3, bh * 0.22);
+        g.setAttribute('transform', `translate(${f2(cx)},${f2(cy)}) rotate(${f2(ang)}) scale(${dir},1)`);
+        // vertebral body (front)
+        g.appendChild(el('rect', { x: f2(gap), y: f2(-h2), width: f2(bw), height: f2(bh), rx: f2(rx) }));
+        // arch + spinous process (back)
+        const d = `M${f2(gap * 0.4)},${f2(-h2 * 0.78)} L${f2(-pl * 0.36)},${f2(-h2 * 0.86)} `
+          + `L${f2(-pl)},${f2(-h2 * 0.2 + slope)} L${f2(-pl * 0.9)},${f2(h2 * 0.42 + slope)} `
+          + `L${f2(-pl * 0.36)},${f2(h2 * 0.46)} L${f2(gap * 0.4)},${f2(h2 * 0.4)} Z`;
+        g.appendChild(el('path', { d }));
+        // intervertebral foramen / facet hint, like the dots in an anatomical drawing
+        if (bh > 7) g.appendChild(el('circle', { class: 'hole', cx: f2(-pl * 0.2), cy: f2(-h2 * 0.05), r: f2(Math.max(0.8, bh * 0.11)) }));
+      }
+      svg.appendChild(g);
+      groups.push([g]);
+    });
+    spine.replaceChildren(svg);
+    verts = groups;
+    lightSpine(lastProg);
+  };
+  const lightSpine = (p) => {
+    lastProg = p;
+    if (!verts.length) return;
+    const lit = Math.max(1, Math.round(p * verts.length));
+    verts.forEach((gs, i) => gs.forEach((g) => g.classList.toggle('is-lit', i < lit)));
+  };
+  drawSpine();
+  let spineTimer;
+  addEventListener('resize', () => { clearTimeout(spineTimer); spineTimer = setTimeout(drawSpine, 120); });
+  document.fonts?.ready.then(drawSpine);
 
   const progressEls = $$('[data-progress]');
   const steps = $$('.steps__list li');
