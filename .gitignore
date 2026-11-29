@@ -1,0 +1,12 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+
+# Python
+__pycache__/
+*.pyc
+
+# Local Claude Code settings (keep shared launch.json)
+.claude/settings.local.json
