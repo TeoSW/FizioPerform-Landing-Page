@@ -8,6 +8,31 @@
 
   /* ---------- Header shadow on scroll ---------- */
   const header = $('.site-header');
+  /* ---------- Scroll spine: 7 cervical, 12 thoracic, 5 lumbar vertebrae ---------- */
+  const spine = $('.spine');
+  const verts = [];
+  if (spine) {
+    const N = 24;
+    for (let i = 0; i < N; i++) {
+      const v = document.createElement('span');
+      v.className = 'vert';
+      const t = i / (N - 1);
+      // width grows and segments get taller from neck to lower back
+      const s = i < 7 ? 0.58 + i * 0.02 : i < 19 ? 0.72 + (i - 7) * 0.012 : 0.88 + (i - 19) * 0.03;
+      const h = i < 7 ? 0.82 : i < 19 ? 1 : 1.18;
+      v.style.setProperty('--s', s.toFixed(3));
+      v.style.setProperty('--h', h);
+      // gentle S-curve: neck and lower back one way, mid-back the other
+      v.style.setProperty('--c', Math.sin(t * Math.PI * 2).toFixed(3));
+      spine.appendChild(v);
+      verts.push(v);
+    }
+  }
+  const lightSpine = (p) => {
+    const lit = Math.round(p * verts.length);
+    verts.forEach((v, i) => v.classList.toggle('is-lit', i < Math.max(1, lit)));
+  };
+
   const progressEls = $$('[data-progress]');
   const steps = $$('.steps__list li');
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
@@ -19,7 +44,9 @@
       ticking = false;
       header.classList.toggle('is-scrolled', scrollY > 8);
       const max = doc.scrollHeight - innerHeight;
-      doc.style.setProperty('--progress', max > 0 ? (scrollY / max).toFixed(4) : 0);
+      const prog = max > 0 ? scrollY / max : 0;
+      doc.style.setProperty('--progress', prog.toFixed(4));
+      lightSpine(prog);
       // Each [data-progress] element fills from 0 (its top at 85% of the viewport) to 1 (its bottom at 60%).
       progressEls.forEach((el) => {
         const r = el.getBoundingClientRect();
@@ -56,7 +83,7 @@
     if (menu.classList.contains('is-open') && !e.target.closest('.main-nav')) setMenu(false);
   });
 
-  /* ---------- Plumb-line axis: labels + current section ---------- */
+  /* ---------- Spine section links: labels + current section ---------- */
   const axisLinks = $$('[data-axis]');
   axisLinks.forEach((a) => a.setAttribute('data-label', a.textContent.trim()));
   const axisTargets = axisLinks.map((a) => $(a.getAttribute('href'))).filter(Boolean);

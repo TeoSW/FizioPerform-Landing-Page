@@ -204,29 +204,68 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2
   .site-header__cta { display: inline-flex; }
 }
 
-/* ---------- Plumb-line axis (wide screens) ---------- */
-.axis { display: none; }
+/* ---------- Scroll spine ----------
+   24 vertebrae (7 cervical, 12 thoracic, 5 lumbar) built by main.js. Each one turns red
+   as the page scrolls past it. Phones/tablets: a slim decorative spine on the right edge.
+   Wide screens: a full-height spine on the left with section links. */
+.axis {
+  --amp: 1px;
+  --vert: rgba(91, 160, 130, .78);
+  position: fixed; z-index: 40; pointer-events: none;
+  right: 3px; top: 50%; height: min(54vh, 380px); width: 12px;
+  transform: translateY(-50%);
+}
+.axis ol { display: none; }
+.spine { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.vert {
+  position: relative; flex: var(--h, 1) 1 0; min-height: 0;
+  transform: translateX(calc(var(--c, 0) * var(--amp)));
+}
+/* vertebral body */
+.vert::before {
+  content: ""; position: absolute; top: 14%; bottom: 14%;
+  left: 50%; width: calc(var(--s, .8) * 72%); transform: translateX(-50%);
+  border-radius: 2px 2px 3px 3px;
+  background: var(--vert, rgba(115, 186, 155, .6));
+  transition: background-color .35s var(--ease-out);
+}
+/* transverse processes */
+.vert::after {
+  content: ""; position: absolute; top: 34%; height: 24%;
+  left: 50%; width: calc(var(--s, .8) * 100%); transform: translateX(-50%);
+  border-radius: 3px;
+  background: var(--vert, rgba(115, 186, 155, .6)); opacity: .7;
+  transition: background-color .35s var(--ease-out);
+}
+.vert.is-lit { --vert: var(--red); }
+/* Phones: keep a clear lane on the right for the spine so it never touches content */
+@media (max-width: 719px) {
+  .wrap { width: auto; margin-left: var(--gutter); margin-right: 28px; }
+  .hero > .hero__copy { padding-right: 28px; }
+}
+@media (min-width: 720px) {
+  .axis { right: 8px; width: 14px; height: min(60vh, 460px); }
+}
 @media (min-width: 1360px) {
   .axis {
-    display: block; position: fixed; z-index: 40;
-    left: 28px; top: calc(var(--header-h) + 48px); bottom: 48px;
-    width: 20px;
+    --amp: 2px;
+    left: 26px; right: auto; width: 24px; pointer-events: auto;
+    top: calc(var(--header-h) + 40px); bottom: 40px; height: auto; transform: none;
   }
-  .axis__line { position: absolute; left: 9px; top: 0; bottom: 0; width: 2px; background: rgba(115, 186, 155, .35); border-radius: 2px; overflow: hidden; }
-  .axis__fill { position: absolute; inset: 0; background: var(--red); transform-origin: top; transform: scaleY(var(--progress, 0)); }
   .axis ol { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-between; }
   .axis a {
-    position: relative; display: block; width: 20px; height: 20px; text-decoration: none;
+    position: relative; display: block; width: 24px; height: 22px; text-decoration: none;
   }
+  /* section marker: a small dot just right of the spine */
   .axis a::before {
-    content: ""; position: absolute; left: 4px; top: 8px; width: 12px; height: 4px; border-radius: 2px;
+    content: ""; position: absolute; left: 30px; top: 8px; width: 6px; height: 6px; border-radius: 50%;
     background: var(--sage); transition: background-color .2s, transform .3s var(--ease-out);
   }
-  .axis a[aria-current="true"]::before { background: var(--red); transform: scaleX(1.6); }
+  .axis a[aria-current="true"]::before { background: var(--red); transform: scale(1.5); }
   .axis a span, .axis a { font-size: 0; }
   .axis a::after {
     content: attr(data-label);
-    position: absolute; left: 30px; top: 50%; transform: translate(-6px, -50%);
+    position: absolute; left: 44px; top: 50%; transform: translate(-6px, -50%);
     white-space: nowrap; font-size: .8rem; font-weight: 650; letter-spacing: .08em; text-transform: uppercase;
     font-variation-settings: "wdth" 75;
     background: var(--forest); color: var(--mint); padding: 6px 10px; border-radius: var(--r);
@@ -828,12 +867,6 @@ svg { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2
    Light motion + details (all off under reduced motion)
    ========================================================= */
 
-/* Scroll progress under the header where the side axis is hidden */
-.site-header::after {
-  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
-  background: var(--red); transform-origin: left; transform: scaleX(var(--progress, 0));
-}
-@media (min-width: 1360px) { .site-header::after { display: none; } }
 
 /* Method timeline: the red line draws itself as you scroll, nodes light up when reached */
 .steps__list::before { transform-origin: top; }

@@ -18,7 +18,8 @@ The page is built like the grid board and plumb line a kinetoterapeut uses to re
 Red is reserved for booking actions and the plumb line (method timeline, closing CTA, the short vertical tick on review cards, the scroll axis). Never decorative elsewhere.
 
 ## Layout notes (settled in build)
-- Header 72px sticky on paper; full desktop nav from 1280px (social icons in the header only from 1440px), plumb scroll axis from 1360px; below 1360px a 2px red scroll-progress line sits under the header.
+- Header 72px sticky on paper; full desktop nav from 1240px (social icons in the header only from 1440px).
+- Scroll spine (replaces the old plumb axis and header progress line): 24 vertebrae (7 cervical, 12 thoracic, 5 lumbar) with a gentle S-curve, built in main.js; vertebrae turn red as the page scrolls past them. Wide screens (≥1360px): full height on the left with section dots and hover labels. Phones/tablets: slim, decorative, vertically centred on the right edge; on phones content keeps a 28px right lane so nothing touches it.
 - Menu items follow page order: start, testimoniale, servicii, terapii, evaluare, despre, echipa, blog, contact.
 - Testimonials sit right after the method section, on mint. Videos: always 3 columns; on phones the playing one spans full width on top; only one player exists at a time.
 - Hero carries a proof strip (A7 TV, Antena Stars, CSM București, FRH) on white chips; the separate logos section was removed.
